@@ -38,7 +38,6 @@ modify the function to suit your unit.
 
 ## Known issues:
 * Sometimes a command is sent but somehow it fails to control the unit, I would have to resend the command from Home Assistant
-* Setting ECO mode from Home Assistant does not work, but receiving ECO mode change from the controller is fine
 
 ## Planned work:
 * Make traits configurable through the yaml config file
