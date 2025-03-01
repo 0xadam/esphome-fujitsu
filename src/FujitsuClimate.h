@@ -1,5 +1,7 @@
 #pragma once
 #include "FujiHeatPump.h"
+#include "FujitsuZoneSwitch.h"
+#include "FujitsuZoneGroupSwitch.h"
 #include "esphome.h"
 
 namespace esphome {
@@ -13,7 +15,6 @@ class FujitsuClimate : public climate::Climate, public Component {
     climate::ClimateTraits traits() override;
 
    protected:
-    FujiHeatPump _heatPump;
     void updateState();
     optional<climate::ClimateMode> fujiToEspMode(FujiMode fujiMode);
     optional<FujiMode> espToFujiMode(climate::ClimateMode espMode);
@@ -21,6 +22,20 @@ class FujitsuClimate : public climate::Climate, public Component {
     optional<climate::ClimateFanMode> fujiToEspFanMode(FujiFanMode fujiFanMode);
     optional<FujiFanMode> espToFujiFanMode(climate::ClimateFanMode espFanMode);
 };
+extern FujitsuZoneSwitch* zone1;
+extern FujitsuZoneSwitch* zone2;
+extern FujitsuZoneSwitch* zone3;
+extern FujitsuZoneSwitch* zone4;
+extern FujitsuZoneSwitch* zone5;
+extern FujitsuZoneSwitch* zone6;
+extern FujitsuZoneSwitch* zone7;
+extern FujitsuZoneSwitch* zone8;
+extern FujitsuZoneGroupSwitch* dayGroup;
+extern FujitsuZoneGroupSwitch* nightGroup;
+extern FujitsuZoneGroupSwitch* allGroup;
+
+extern FujiHeatPump* _heatPump;
+
 
 }  // namespace fujitsu
 }  // namespace esphome

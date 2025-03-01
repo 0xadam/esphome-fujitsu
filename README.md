@@ -1,5 +1,5 @@
 # Intro
-This project uses Fujitsu's proprietary protocol to control a Fujitsu AC(heat pump) unit, interfacing with Home Assistant through ESPHome.
+This project uses Fujitsu's proprietary protocol to control a Fujitsu AC(heat pump) unit, interfacing with Home Assistant through ESPHome. It also supports Zone and Zone Group control.
 
 This project is entirely based on unreality [FujiHeatPump](https://github.com/unreality/FujiHeatPump) project.
 Huge thanks to [unreality](https://github.com/unreality/) and [jaroslawprzybylowicz](https://github.com/jaroslawprzybylowicz/fuji-iot)!
@@ -12,21 +12,20 @@ IMPORTANT: I connected the MCP2025 TX RX to the ESP32's Serial 2 line, I used th
 
 ## ESPHome:
 
-
-Copy all files under src into ESPHome config folder, next to the yaml file.
-```text
-- config_folder
-|- fujitsu.yaml
-|- FujiHeatPump.cpp
-|- FujiHeatPump.h
-|- FujitsuClimate.cpp
-|- FujitsuClimate.h
-```
-See fujitsu.yaml for a sample config file.
-Then run your esphome (tested with esphome version 2022.2.3) compile or upload command:
+See fujitsu.yaml for a sample config file. Update as needed for your configuration
+Then run on your esphome device (tested with esphome version 2024.12.4):
 ```bash
 $ esphome compile fujitsu.yaml
 ```
+
+## Zone Support:
+
+Zones and Zone Groups are registered as switches in Home Assistant. Simply remove any Zones/Zone Groups from the sample fujitsu.yaml you do not use. Modification of what Zones are in what Zone Groups is currently not supported - the current Zones in a group are whatever the controller reports.
+
+Zone and Zone Group information is sent together periodically - until this information is received current zone status will not be populated correctly (all zones will report off) and zone groups will be empty. Modification of zone state (either through toggling of individual zones or zone groups) will be cached and actioned once zone information is received from the controller.
+
+
+Only use as a secondary controller (which is what is this default) has been implemented, and use a primary controller won't work at all.
 
 ## Default behaviour:
 

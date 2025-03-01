@@ -5,9 +5,23 @@
 namespace esphome {
 namespace fujitsu {
 
+FujiHeatPump* _heatPump = new FujiHeatPump();
+FujitsuZoneSwitch* zone1 = new FujitsuZoneSwitch(1, _heatPump);
+FujitsuZoneSwitch* zone2 = new FujitsuZoneSwitch(2, _heatPump);
+FujitsuZoneSwitch* zone3 = new FujitsuZoneSwitch(3, _heatPump);
+FujitsuZoneSwitch* zone4 = new FujitsuZoneSwitch(4, _heatPump);
+FujitsuZoneSwitch* zone5 = new FujitsuZoneSwitch(5, _heatPump);
+FujitsuZoneSwitch* zone6 = new FujitsuZoneSwitch(6, _heatPump);
+FujitsuZoneSwitch* zone7 = new FujitsuZoneSwitch(7, _heatPump);
+FujitsuZoneSwitch* zone8 = new FujitsuZoneSwitch(8, _heatPump);
+FujitsuZoneGroupSwitch* dayGroup = new FujitsuZoneGroupSwitch(FujiZoneGroup::DAY, _heatPump);
+FujitsuZoneGroupSwitch* nightGroup = new FujitsuZoneGroupSwitch(FujiZoneGroup::NIGHT, _heatPump);
+FujitsuZoneGroupSwitch* allGroup = new FujitsuZoneGroupSwitch(FujiZoneGroup::ALL, _heatPump);
+
+
 void FujitsuClimate::setup() {
     ESP_LOGD("fuji", "Fuji initialized");
-    this->_heatPump.connect(&Serial2, true);
+    _heatPump->connect(&Serial2, true);
 }
 
 optional<climate::ClimateMode> FujitsuClimate::fujiToEspMode(
@@ -94,15 +108,15 @@ optional<FujiFanMode> FujitsuClimate::espToFujiFanMode(
 void FujitsuClimate::updateState() {
     bool updated = false;
 
-    if (this->_heatPump.getTemp() != this->target_temperature) {
+    if (_heatPump->getTemp() != this->target_temperature) {
         ESP_LOGD("fuji",
-                "ctrl temp %d vs my temp %d", this->_heatPump.getTemp(), this->target_temperature);
-        this->target_temperature = this->_heatPump.getTemp();
+                "ctrl temp %d vs my temp %d", _heatPump->getTemp(), this->target_temperature);
+        this->target_temperature = _heatPump->getTemp();
         updated = true;
     }
 
-    auto newMode = fujiToEspMode((FujiMode)this->_heatPump.getMode());
-    if (newMode.has_value() && this->_heatPump.getOnOff() && newMode.value() != this->mode) {
+    auto newMode = fujiToEspMode((FujiMode)_heatPump->getMode());
+    if (newMode.has_value() && _heatPump->getOnOff() && newMode.value() != this->mode) {
         ESP_LOGD("fuji",
                  "ctrl mode %d vs my mode %d", newMode.value(), this->mode);
         this->mode = newMode.value();
@@ -110,7 +124,7 @@ void FujitsuClimate::updateState() {
     }
 
     auto newFanMode =
-        fujiToEspFanMode((FujiFanMode)this->_heatPump.getFanMode());
+        fujiToEspFanMode((FujiFanMode)_heatPump->getFanMode());
     if (newFanMode.has_value() && newFanMode.value() != this->fan_mode) {
         ESP_LOGD(
             "fujitsu",
@@ -119,24 +133,24 @@ void FujitsuClimate::updateState() {
         updated = true;
     }
 
-    if (this->_heatPump.getEconomyMode() && this->preset != climate::ClimatePreset::CLIMATE_PRESET_ECO) {
+    if (_heatPump->getEconomyMode() && this->preset != climate::ClimatePreset::CLIMATE_PRESET_ECO) {
         ESP_LOGD(
             "fujitsu",
-            "ECO mode turned on by controller, adding preset change to call %d ", this->_heatPump.getEconomyMode());
+            "ECO mode turned on by controller, adding preset change to call %d ", _heatPump->getEconomyMode());
         
         this->preset = climate::ClimatePreset::CLIMATE_PRESET_ECO;
         updated = true;
-    }else if (!this->_heatPump.getEconomyMode() &&
+    }else if (!_heatPump->getEconomyMode() &&
         this->preset == climate::ClimatePreset::CLIMATE_PRESET_ECO) {
         ESP_LOGD(
             "fujitsu",
-            "ECO mode turned off by controller, adding preset change to call, %d", this->_heatPump.getEconomyMode());
+            "ECO mode turned off by controller, adding preset change to call, %d", _heatPump->getEconomyMode());
         
         this->preset = climate::ClimatePreset::CLIMATE_PRESET_NONE;
         updated = true;
     }
 
-    if (!this->_heatPump.getOnOff() && this->mode != climate::ClimateMode::CLIMATE_MODE_OFF) {
+    if (!_heatPump->getOnOff() && this->mode != climate::ClimateMode::CLIMATE_MODE_OFF) {
         ESP_LOGD("fuji",
                  "Controller turned off AC, adding mode change to call");
         this->mode = climate::ClimateMode::CLIMATE_MODE_OFF;
@@ -150,13 +164,16 @@ void FujitsuClimate::updateState() {
 }
 
 void FujitsuClimate::loop() {
-    if (this->_heatPump.waitForFrame()) {
+    if (_heatPump->waitForFrame()) {
         delay(60);
-        this->_heatPump.sendPendingFrame();
+        if (_heatPump->sendPendingFrame()) {
+            delay(60);
+            _heatPump->sendPendingZoneFrame();
+        }
     }
 
-    if (this->current_temperature != this->_heatPump.getControllerTemp()) {
-        this->current_temperature = this->_heatPump.getControllerTemp();
+    if (this->current_temperature != _heatPump->getControllerTemp()) {
+        this->current_temperature = _heatPump->getControllerTemp();
         this->publish_state();
     }
 
@@ -172,28 +189,28 @@ void FujitsuClimate::control(const climate::ClimateCall &call) {
 
         auto fujiMode = this->espToFujiMode(callMode);
         if (fujiMode.has_value()) {
-            this->_heatPump.setMode(static_cast<byte>(fujiMode.value()));
+            _heatPump->setMode(static_cast<byte>(fujiMode.value()));
             if (callMode != climate::ClimateMode::CLIMATE_MODE_OFF) {
-                this->_heatPump.setOnOff(true);
+                _heatPump->setOnOff(true);
             }
             updated = true;
         }
 
         if (callMode == climate::ClimateMode::CLIMATE_MODE_OFF) {
-            this->_heatPump.setOnOff(false);
+            _heatPump->setOnOff(false);
             updated = true;
         }
     }
     if (call.get_target_temperature().has_value()) {
         auto callTargetTemperatur = call.get_target_temperature().value();
-        this->_heatPump.setTemp(callTargetTemperatur);
+        _heatPump->setTemp(callTargetTemperatur);
         updated = true;
         ESP_LOGD("fuji", "Fuji setting temperature %f", callTargetTemperatur);
     }
 
     if (call.get_preset().has_value()) {
         auto callPreset = call.get_preset().value();
-        this->_heatPump.setEconomyMode(static_cast<byte>(callPreset == climate::ClimatePreset::CLIMATE_PRESET_ECO ? 1 : 0));
+        _heatPump->setEconomyMode(static_cast<byte>(callPreset == climate::ClimatePreset::CLIMATE_PRESET_ECO ? 1 : 0));
         updated = true;
         ESP_LOGD("fuji", "Fuji setting preset %d", callPreset);
     }
@@ -202,17 +219,17 @@ void FujitsuClimate::control(const climate::ClimateCall &call) {
         auto callFanMode = call.get_fan_mode().value();
         auto fujiFanMode = this->espToFujiFanMode(callFanMode);
         if (fujiFanMode.has_value()) {
-            this->_heatPump.setFanMode(static_cast<byte>(fujiFanMode.value()));
+            _heatPump->setFanMode(static_cast<byte>(fujiFanMode.value()));
         }
         updated = true;
         ESP_LOGD("fuji", "Fuji setting fan mode %d", this->fan_mode);
     }
 
     if (updated) {
-        if (this->_heatPump.waitForFrame()) {
+        if (_heatPump->waitForFrame()) {
             delay(60);
             ESP_LOGD("fuji", "sending pending frame after api update");
-            this->_heatPump.sendPendingFrame();
+            _heatPump->sendPendingFrame();
         }
     }
 }

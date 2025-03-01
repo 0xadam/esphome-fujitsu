@@ -47,7 +47,28 @@ const byte kControllerTempIndex = 6;
 const byte kControllerTempMask = 0b01111110;
 const byte kControllerTempOffset = 1;
 
+// Zone message
+const byte kZoneGroupIndex = 4;
+const byte kZoneGroupMask = 0b00011000;
+const byte kZoneGroupOffset = 3;
+
+const byte kZoneWriteBitIndex = 4;
+const byte kZoneWriteBitMask = 0b10000000;
+const byte kZoneWriteBitOffset = 7;
+
+typedef struct FujiHeaders {
+    byte messageSource = 0;
+    byte messageDest = 0;
+    byte messageType = 0;
+
+    bool writeBit = false;
+    bool loginBit = false;
+    bool unknownBit = false;  // unsure what this bit indicates
+} FujiHeader;
+
 typedef struct FujiFrames {
+    FujiHeader fujiHeader;
+
     byte onOff = 0;
     byte temperature = 16;
     byte acMode = 0;
@@ -59,21 +80,33 @@ typedef struct FujiFrames {
     byte controllerPresent = 0;
     byte updateMagic = 0;  // unsure what this value indicates
     byte controllerTemp = 16;
-
-    bool writeBit = false;
-    bool loginBit = false;
-    bool unknownBit = false;  // unsure what this bit indicates
-
-    byte messageType = 0;
-    byte messageSource = 0;
-    byte messageDest = 0;
 } FujiFrame;
+
+enum class FujiZoneGroup : byte {
+    NONE = 0x0,
+    DAY = 0x1,
+    NIGHT = 0x2,
+    ALL = 0x3,
+};
+
+typedef struct ZoneFrames {
+    FujiHeader header;
+    bool zones[8];
+    FujiZoneGroup zoneGroup;
+    // Unsure if this is right name but when get periodic updates that come from "UNIT", this bit is 0, and when changing from controller this
+    // bit is 1
+    bool writeBit;
+    bool dayZones[8];
+    bool nightZones[8];
+
+} ZoneFrame;
 
 class FujiHeatPump {
    private:
     HardwareSerial *_serial;
     byte readBuf[8];
     byte writeBuf[8];
+    byte zoneWriteBuf[8];
 
     byte controllerAddress;
     bool controllerIsPrimary = true;
@@ -82,24 +115,37 @@ class FujiHeatPump {
     unsigned long lastFrameReceived;
 
     byte updateFields;
+    byte zoneUpdateFields;
+    bool zoneGroupUpdated;
     FujiFrame updateState;
+    ZoneFrame zoneUpdateState;
     FujiFrame currentState;
+    ZoneFrame currentZoneState;
 
+    FujiHeader decodeHeader();
     FujiFrame decodeFrame();
-    void encodeFrame(FujiFrame ff);
-    void printFrame(byte buf[8], FujiFrame ff);
+    ZoneFrame decodeZoneFrame();
+    void encodeHeader(FujiHeader fh, byte buf[8]);
+    void encodeFrame(FujiHeader fh, FujiFrame ff);
+    void encodeZoneFrame(FujiHeader fh, ZoneFrame ff);
+    void printFrame(byte buf[8], FujiHeader fh, FujiFrame ff);
 
+    bool initialZoneStateReceived = false;
     bool pendingFrame = false;
+    bool pendingZoneFrame = false;
 
    public:
     void connect(HardwareSerial *serial, bool secondary);
     void connect(HardwareSerial *serial, bool secondary, int rxPin, int txPin);
 
     bool waitForFrame();
-    void sendPendingFrame();
+    bool sendPendingFrame();
+    bool sendPendingZoneFrame();
     bool isBound();
     bool updatePending();
 
+    void setZoneGroup(FujiZoneGroup zoneGroup);
+    void setZoneOnOff(int zone, bool o);
     void setOnOff(bool o);
     void setTemp(byte t);
     void setMode(byte m);
@@ -108,6 +154,8 @@ class FujiHeatPump {
     void setSwingMode(byte sm);
     void setSwingStep(byte ss);
 
+    FujiZoneGroup getZoneGroup();
+    bool getZoneOnOff(int zone);
     bool getOnOff();
     byte getTemp();
     byte getMode();
@@ -138,6 +186,7 @@ enum class FujiMessageType : byte {
     ERROR = 1,
     LOGIN = 2,
     UNKNOWN = 3,
+    ZONE = 5
 };
 
 enum class FujiAddress : byte {

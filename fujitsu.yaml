@@ -1,0 +1,152 @@
+esphome:
+  name: aircon
+  includes:
+    - src/FujitsuClimate.h
+    - src/FujitsuClimate.cpp
+    - src/FujitsuZoneSwitch.h
+    - src/FujitsuZoneSwitch.cpp
+    - src/FujitsuZoneGroupSwitch.h
+    - src/FujitsuZoneGroupSwitch.cpp
+    - src/FujiHeatPump.h
+    - src/FujiHeatPump.cpp
+
+esp32:
+  board: esp32dev
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  password: ""
+
+web_server:
+  port: 80
+  ota: false
+
+sensor:
+- platform: uptime
+  name: "Uptime"
+- platform: internal_temperature
+  name: "Internal Temperature"
+
+button:
+  - platform: restart
+    name: Restart Device
+  - platform: safe_mode
+    name: Safe Mode Boot
+
+ota:
+  - platform: esphome
+    password: ""
+
+wifi:
+  ssid: "MyWifi"
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Fujitsu"
+    password: !secret wifi_password
+
+
+captive_portal:
+
+climate:
+- platform: custom
+  lambda: |-
+    auto fujitsuClimate = new fujitsu::FujitsuClimate();
+    App.register_component(fujitsuClimate);
+    return {fujitsuClimate};
+  climates:
+    - name: "Fujitsu"
+
+switch:
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone1);
+    return {esphome::fujitsu::zone1};
+  switches:
+    name: "Downstairs"
+    icon: "mdi:sofa"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone2);
+    return {esphome::fujitsu::zone2};
+  switches:
+    name: "Master Bedroom"
+    icon: "mdi:bed-king"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone3);
+    return {esphome::fujitsu::zone3};
+  switches:
+    name: "2nd Bedroom"
+    icon: "mdi:bed-queen"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone4);
+    return {esphome::fujitsu::zone4};
+  switches:
+    name: "Guest Bedroom"
+    icon: "mdi:bed"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone5);
+    return {esphome::fujitsu::zone5};
+  switches:
+    name: "Zone 5"
+    icon: "mdi:hvac"
+
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone6);
+    return {esphome::fujitsu::zone6};
+  switches:
+    name: "Zone 6"
+    icon: "mdi:hvac"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone7);
+    return {esphome::fujitsu::zone7};
+  switches:
+    name: "Zone 7"
+    icon: "mdi:hvac"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::zone8);
+    return {esphome::fujitsu::zone8};
+  switches:
+    name: "Zone 8"
+    icon: "mdi:hvac"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::dayGroup);
+    return {esphome::fujitsu::dayGroup};
+  switches:
+    name: "Day Group"
+    icon: "mdi:white-balance-sunny"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::nightGroup);
+    return {esphome::fujitsu::nightGroup};
+  switches:
+    name: "Night Group"
+    icon: "mdi:weather-night"
+
+- platform: custom
+  lambda: |-
+    App.register_component(esphome::fujitsu::allGroup);
+    return {esphome::fujitsu::allGroup};
+  switches:
+    name: "All Group"
+    icon: "mdi:set-all"
