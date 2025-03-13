@@ -552,7 +552,6 @@ bool FujiHeatPump::waitForFrame()
                 }
             } else if (ff.messageDest ==
                         static_cast<byte>(FujiAddress::SECONDARY)) {
-                        // TODO only do this if not a zone message
                 seenSecondaryController = true;
                 currentState.controllerTemp =
                     ff.controllerTemp;  // we dont have a temp sensor, use the temp
