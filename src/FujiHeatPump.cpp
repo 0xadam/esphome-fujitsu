@@ -574,11 +574,14 @@ bool FujiHeatPump::updatePending()
     return false;
 }
 
-// TODO bounds checking on  - 1 indexed
 void FujiHeatPump::setZoneOnOff(int zone, bool o) {
-    ESP_LOGI("zone", "Requesting zone %d to %d", zone, o);
-    zoneUpdateFields |= 1 << (zone -1);
-    zoneUpdateState.zones[zone - 1] = o ? 1 : 0;
+    if (zone >= 0 && zone < kZoneCount) {
+        ESP_LOGI("zone", "Requesting zone %d to %d", zone, o);
+        zoneUpdateFields |= 1 << (zone);
+        zoneUpdateState.zones[zone] = o ? 1 : 0;
+    } else {
+        ESP_LOGE("zone", "Ignoring request to change zone %d to %d as out of bounds", zone, o);
+    }
 }
 void FujiHeatPump::setZoneGroup(FujiZoneGroup zoneGroup) {
     zoneGroupUpdated = true;
@@ -621,7 +624,15 @@ void FujiHeatPump::setSwingStep(byte ss)
     updateState.swingStep = ss;
 }
 
-bool FujiHeatPump::getZoneOnOff(int zone) { return currentZoneState.zones[zone - 1]; }
+bool FujiHeatPump::getZoneOnOff(int zone) { 
+    if (zone >= 0 && zone < kZoneCount) {
+        return currentZoneState.zones[zone];
+    } else {
+        ESP_LOGE("zone", "Invalid get zone on/off request for zone %d as out of bounds... Returning off", zone);
+        return false;
+    }
+}
+
 FujiZoneGroup FujiHeatPump::getZoneGroup() {return currentZoneState.zoneGroup; }
 
 bool FujiHeatPump::getOnOff() { return currentState.onOff == 1 ? true : false; }

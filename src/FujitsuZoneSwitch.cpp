@@ -5,7 +5,8 @@ namespace esphome {
 namespace fujitsu {
 
 FujitsuZoneSwitch::FujitsuZoneSwitch(int zone, FujiHeatPump* heatPump) {
-    this->_zone = zone;
+    // Zone's are 0 indexed by we are constructed with a 1 indexed zone
+    this->_zone = zone - 1;
     this -> _heatPump = heatPump;
 }
 
