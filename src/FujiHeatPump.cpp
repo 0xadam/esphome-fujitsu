@@ -5,7 +5,7 @@
 // The workaround is to pull that particular function into this namespace.
 using esphome::esp_log_printf_;
 
-void FujiHeatPump::decodeHeader(FujiHeader& fh) {
+void FujiHeatPump::decodeHeader(FujiHeader &fh) {
    fh.messageSource = readBuf[0];
    fh.messageDest = readBuf[1] & 0b01111111;
    fh.messageType = (readBuf[2] & 0b01110000) >> 4;
@@ -15,7 +15,7 @@ void FujiHeatPump::decodeHeader(FujiHeader& fh) {
    fh.unknownBit = (readBuf[1] & 0b10000000) > 0;
 }
 
-void FujiHeatPump::encodeHeader(FujiHeader fh, byte buf[8]) {
+void FujiHeatPump::encodeHeader(FujiHeader &fh, byte buf[8]) {
    buf[0] = fh.messageSource;
 
    buf[1] &= 0b10000000;
@@ -116,7 +116,7 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
     return zf;
 }
 
-void FujiHeatPump::encodeZoneFrame(ZoneFrame zf) {
+void FujiHeatPump::encodeZoneFrame(ZoneFrame &zf) {
     memset(zoneWriteBuf, 0, 8);
 
     encodeHeader(zf, zoneWriteBuf);
@@ -174,7 +174,7 @@ void FujiHeatPump::encodeZoneFrame(ZoneFrame zf) {
     }
 }
 
-void FujiHeatPump::encodeFrame(FujiFrame ff) {
+void FujiHeatPump::encodeFrame(FujiFrame &ff) {
     memset(writeBuf, 0, 8);
 
     encodeHeader(ff, writeBuf);
@@ -245,7 +245,7 @@ void FujiHeatPump::connect(HardwareSerial *serial, bool secondary,
     lastFrameReceived = 0;
 }
 
-void FujiHeatPump::printFrame(byte buf[8], FujiFrame ff)
+void FujiHeatPump::printFrame(byte buf[8], FujiFrame &ff)
 {
     ESP_LOGD("fuji", "%X %X %X %X %X %X %X %X  ", buf[0], buf[1], buf[2],
              buf[3], buf[4], buf[5], buf[6], buf[7]);

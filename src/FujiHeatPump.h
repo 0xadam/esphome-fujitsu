@@ -122,10 +122,10 @@ class FujiHeatPump {
     void decodeHeader(FujiHeader &fh);
     FujiFrame decodeFrame();
     ZoneFrame decodeZoneFrame();
-    void encodeHeader(FujiHeader fh, byte buf[8]);
-    void encodeFrame(FujiFrame ff);
-    void encodeZoneFrame(ZoneFrame ff);
-    void printFrame(byte buf[8], FujiFrame ff);
+    void encodeHeader(FujiHeader &fh, byte buf[8]);
+    void encodeFrame(FujiFrame &ff);
+    void encodeZoneFrame(ZoneFrame &ff);
+    void printFrame(byte buf[8], FujiFrame &ff);
 
     bool initialZoneStateReceived = false;
     bool pendingFrame = false;
