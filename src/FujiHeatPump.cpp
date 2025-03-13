@@ -336,7 +336,7 @@ bool FujiHeatPump::waitForFrame()
                 }
             }
 
-            memcpy(&currentZoneState, &zf, sizeof(ZoneFrame));
+            currentZoneState = zf;
             initialZoneStateReceived = true;
         } else {
             FujiFrame ff = decodeFrame();
@@ -440,7 +440,7 @@ bool FujiHeatPump::waitForFrame()
                         ff.economyMode = updateState.economyMode;
                     }
 
-                    memcpy(&currentState, &ff, sizeof(FujiFrame));
+                    currentState = ff;
                 } else if (ff.messageType ==
                             static_cast<byte>(FujiMessageType::LOGIN)) {
                     ESP_LOGI("frames", "Login");
@@ -489,7 +489,6 @@ bool FujiHeatPump::waitForFrame()
 
                 // Handle pending zone updates for zones with changed state of a zone group being changed
                 if (zoneUpdateFields || zoneGroupUpdated) {
-                    // TODO replace other memcpys with this if it works?
                     ZoneFrame zf = currentZoneState;
 
                     zf.zoneWriteBit = true;
