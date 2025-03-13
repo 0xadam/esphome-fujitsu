@@ -56,6 +56,8 @@ const byte kZoneWriteBitIndex = 4;
 const byte kZoneWriteBitMask = 0b10000000;
 const byte kZoneWriteBitOffset = 7;
 
+const size_t kZoneCount = 8;
+
 typedef struct FujiHeaders {
     byte messageSource = 0;
     byte messageDest = 0;
@@ -88,13 +90,13 @@ enum class FujiZoneGroup : byte {
 };
 
 typedef struct ZoneFrames : FujiHeader {
-    bool zones[8];
+    bool zones[kZoneCount];
     FujiZoneGroup zoneGroup;
     // Unsure if this is right name but when get periodic updates that come from "UNIT", this bit is 0, and when changing from controller this
     // bit is 1
     bool zoneWriteBit;
-    bool dayZones[8];
-    bool nightZones[8];
+    bool dayZones[kZoneCount];
+    bool nightZones[kZoneCount];
 
 } ZoneFrame;
 

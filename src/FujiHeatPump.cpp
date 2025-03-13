@@ -76,8 +76,7 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
     decodeHeader(zf);
 
     // Decode enabled zones
-    size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < kZoneCount; i++) {
         zf.zones[i] = (readBuf[3] >> i) & 0b00000001;
     }
 
@@ -86,11 +85,8 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
     zf.zoneGroup = static_cast<FujiZoneGroup>((readBuf[kZoneGroupIndex] & kZoneGroupMask) >> kZoneGroupOffset);
     ESP_LOGI("zone_decoding", "Zone group is %X", zf.zoneGroup);
 
-    // 1st 4 zones are in 5th byte
-    // TODO make this n a constant and put everwhere where we do sizeof array stuff above or use size_t
-    
-    // size_t n = 8
-    for (int i = 0; i < n; i++) {
+    // 1st 4 zones are in 5th byte  
+    for (int i = 0; i < kZoneCount; i++) {
         bool zoneEnabled = (readBuf[5] >> i) & 0b00000001;
         bool dayZone = (i % 2 == 0);
         int index = i/2;
@@ -102,7 +98,7 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
     }
 
     // 2nd 4 zones are in 6th byte
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < kZoneCount; i++) {
         bool zoneEnabled = (readBuf[6] >> i) & 0b00000001;
         bool dayZone = ((i+8) % 2 == 0);
         int index = (i+8)/2;
@@ -122,8 +118,7 @@ void FujiHeatPump::encodeZoneFrame(ZoneFrame &zf) {
     encodeHeader(zf, zoneWriteBuf);
 
     // Encode enabled zones
-    size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
-    for(int i = 0; i < n; i++) {
+    for(int i = 0; i < kZoneCount; i++) {
         zoneWriteBuf[3] |= zf.zones[i] << i;
     }
 
@@ -134,11 +129,9 @@ void FujiHeatPump::encodeZoneFrame(ZoneFrame &zf) {
     zoneWriteBuf[kZoneGroupIndex] |= static_cast<byte>(zf.zoneGroup) << kZoneGroupOffset;
 
     ESP_LOGI("zone_encoding", "Zone group/writeBit is %X", zoneWriteBuf[4]);
-
-    // size_t n = 8;
     
     // Encode 1st 4 zones group configuration
-    for(int i = 0; i < n; i++) {
+    for(int i = 0; i < kZoneCount; i++) {
         bool dayZone = (i % 2 == 0);
         int index = i/2;
         if(dayZone) {
@@ -149,7 +142,7 @@ void FujiHeatPump::encodeZoneFrame(ZoneFrame &zf) {
     }
 
     // Encode 2nd 4 zones group configuration
-    for(int i = 0; i < n; i++) {
+    for(int i = 0; i < kZoneCount; i++) {
         bool dayZone = ((i+8) % 2 == 0);
         int index = (i+8)/2;
         if(dayZone) {
@@ -328,10 +321,9 @@ bool FujiHeatPump::waitForFrame()
             // TODO what if we are primary - do we send on init a message to secondary about our zone state?
             ESP_LOGI("frames", "Zone Update");
             ZoneFrame zf = decodeZoneFrame();
-            size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
 
             if (debugPrint) {
-                for (int i = 0; i < n; i++) {
+                for (int i = 0; i < kZoneCount; i++) {
                     ESP_LOGD("zone_frames", "Zone %d: %d", i+1, zf.zones[i]);
                 }
             }
@@ -500,11 +492,10 @@ bool FujiHeatPump::waitForFrame()
                     }
         
                     // Populate zones in zone frame
-                    size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
                     switch (zf.zoneGroup) {
                         case FujiZoneGroup::NONE:
                             ESP_LOGI("zones", "Single Zone encoding");
-                            for (int i = 0; i < n; i++)
+                            for (int i = 0; i < kZoneCount; i++)
                             {
                                 bool zoneRequiresUpdate = zoneUpdateFields & (1 << i);
                                 if (zoneRequiresUpdate) {
@@ -517,15 +508,15 @@ bool FujiHeatPump::waitForFrame()
                             break;
                         case FujiZoneGroup::DAY:
                             ESP_LOGI("zones", "Day Zone encoding");
-                            memcpy(zf.zones, zf.dayZones, n);
+                            memcpy(zf.zones, zf.dayZones, kZoneCount);
                             break;
                         case FujiZoneGroup::NIGHT:
                             ESP_LOGI("zones", "Night Zone encoding");
-                            memcpy(zf.zones, zf.nightZones, n);
+                            memcpy(zf.zones, zf.nightZones, kZoneCount);
                             break;
                         case FujiZoneGroup::ALL:
                             ESP_LOGI("zones", "All Zone encoding");
-                            for (int i = 0; i < n; i++)
+                            for (int i = 0; i < kZoneCount; i++)
                             {
                                 zf.zones[i] = true;
                             }    
