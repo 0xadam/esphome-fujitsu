@@ -5,9 +5,7 @@
 // The workaround is to pull that particular function into this namespace.
 using esphome::esp_log_printf_;
 
-FujiHeader FujiHeatPump::decodeHeader() {
-    FujiHeader fh;
-
+void FujiHeatPump::decodeHeader(FujiHeader& fh) {
    fh.messageSource = readBuf[0];
    fh.messageDest = readBuf[1] & 0b01111111;
    fh.messageType = (readBuf[2] & 0b01110000) >> 4;
@@ -15,8 +13,6 @@ FujiHeader FujiHeatPump::decodeHeader() {
    fh.writeBit = (readBuf[2] & 0b00001000) != 0;
    fh.loginBit = (readBuf[1] & 0b00100000) != 0;
    fh.unknownBit = (readBuf[1] & 0b10000000) > 0;
-
-    return fh;
 }
 
 void FujiHeatPump::encodeHeader(FujiHeader fh, byte buf[8]) {
@@ -49,6 +45,8 @@ void FujiHeatPump::encodeHeader(FujiHeader fh, byte buf[8]) {
 FujiFrame FujiHeatPump::decodeFrame() {
     FujiFrame ff;	
 
+    decodeHeader(ff);
+
     ff.acError = (readBuf[kErrorIndex] & kErrorMask) >> kErrorOffset;
     ff.temperature =
         (readBuf[kTemperatureIndex] & kTemperatureMask) >> kTemperatureOffset;
@@ -74,13 +72,16 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
         readBuf[4], readBuf[5], readBuf[6], readBuf[7]);
     ZoneFrame zf;
 
+    // First decode the header
+    decodeHeader(zf);
+
     // Decode enabled zones
     size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
     for (int i = 0; i < n; i++) {
         zf.zones[i] = (readBuf[3] >> i) & 0b00000001;
     }
 
-    zf.writeBit = (readBuf[kZoneWriteBitIndex] & kZoneWriteBitMask) >> kZoneWriteBitOffset;
+    zf.zoneWriteBit = (readBuf[kZoneWriteBitIndex] & kZoneWriteBitMask) >> kZoneWriteBitOffset;
 
     zf.zoneGroup = static_cast<FujiZoneGroup>((readBuf[kZoneGroupIndex] & kZoneGroupMask) >> kZoneGroupOffset);
     ESP_LOGI("zone_decoding", "Zone group is %X", zf.zoneGroup);
@@ -115,10 +116,10 @@ ZoneFrame FujiHeatPump::decodeZoneFrame() {
     return zf;
 }
 
-void FujiHeatPump::encodeZoneFrame(FujiHeader fh, ZoneFrame zf) {
+void FujiHeatPump::encodeZoneFrame(ZoneFrame zf) {
     memset(zoneWriteBuf, 0, 8);
 
-    encodeHeader(fh, zoneWriteBuf);
+    encodeHeader(zf, zoneWriteBuf);
 
     // Encode enabled zones
     size_t n = sizeof(zf.zones)/sizeof(zf.zones[0]);
@@ -127,7 +128,7 @@ void FujiHeatPump::encodeZoneFrame(FujiHeader fh, ZoneFrame zf) {
     }
 
     // Encode whether or not we are writing
-    zoneWriteBuf[kZoneWriteBitIndex] |= zf.writeBit << kZoneWriteBitOffset;
+    zoneWriteBuf[kZoneWriteBitIndex] |= zf.zoneWriteBit << kZoneWriteBitOffset;
 
     // Encode selected zone group
     zoneWriteBuf[kZoneGroupIndex] |= static_cast<byte>(zf.zoneGroup) << kZoneGroupOffset;
@@ -167,16 +168,16 @@ void FujiHeatPump::encodeZoneFrame(FujiHeader fh, ZoneFrame zf) {
         ESP_LOGI("zone_encoding",
             " mSrc: %d mDst: %d mType: %d write: %d login: %d unknown: %d zone 1: "
             "%d zone 2: %d, zone 3: %d zone 4:%d zone 5:%d zone 6:%d zone 7:%d zone 8:%d \n",
-            fh.messageSource, fh.messageDest, fh.messageType, fh.writeBit,
-            fh.loginBit, fh.unknownBit, zf.zones[0], zf.zones[1], zf.zones[2],
+            zf.messageSource, zf.messageDest, zf.messageType, zf.writeBit,
+            zf.loginBit, zf.unknownBit, zf.zones[0], zf.zones[1], zf.zones[2],
             zf.zones[3], zf.zones[4], zf.zones[5], zf.zones[6], zf.zones[7]);
     }
 }
 
-void FujiHeatPump::encodeFrame(FujiHeader fh, FujiFrame ff) {
+void FujiHeatPump::encodeFrame(FujiFrame ff) {
     memset(writeBuf, 0, 8);
 
-    encodeHeader(fh, writeBuf);
+    encodeHeader(ff, writeBuf);
 
     writeBuf[kModeIndex] =
         (writeBuf[kModeIndex] & ~kModeMask) | (ff.acMode << kModeOffset);
@@ -244,7 +245,7 @@ void FujiHeatPump::connect(HardwareSerial *serial, bool secondary,
     lastFrameReceived = 0;
 }
 
-void FujiHeatPump::printFrame(byte buf[8], FujiHeader fh, FujiFrame ff)
+void FujiHeatPump::printFrame(byte buf[8], FujiFrame ff)
 {
     ESP_LOGD("fuji", "%X %X %X %X %X %X %X %X  ", buf[0], buf[1], buf[2],
              buf[3], buf[4], buf[5], buf[6], buf[7]);
@@ -252,8 +253,8 @@ void FujiHeatPump::printFrame(byte buf[8], FujiHeader fh, FujiFrame ff)
         "fuji",
         " mSrc: %d mDst: %d mType: %d write: %d login: %d unknown: %d onOff: "
         "%d temp: %d, mode: %d cP:%d uM:%d cTemp:%d acError:%d \n",
-        fh.messageSource, fh.messageDest, fh.messageType, fh.writeBit,
-        fh.loginBit, fh.unknownBit, ff.onOff, ff.temperature, ff.acMode,
+        ff.messageSource, ff.messageDest, ff.messageType, ff.writeBit,
+        ff.loginBit, ff.unknownBit, ff.onOff, ff.temperature, ff.acMode,
         ff.controllerPresent, ff.updateMagic, ff.controllerTemp, ff.acError);
 }
 
@@ -299,10 +300,6 @@ bool FujiHeatPump::sendPendingZoneFrame() {
 
 bool FujiHeatPump::waitForFrame() 
 {
-    FujiHeader fh;
-    FujiFrame ff;
-    FujiHeader zone_fh;
-
     if (_serial->available())
     {
         memset(readBuf, 0, 8);
@@ -323,10 +320,11 @@ bool FujiHeatPump::waitForFrame()
             readBuf[i] ^= 0xFF;
         }
 
-        fh = decodeHeader();
-        zone_fh = decodeHeader();
+        FujiHeader fh;
+        decodeHeader(fh);
+        byte mt = fh.messageType;
 
-        if (fh.messageType == static_cast<byte>(FujiMessageType::ZONE)) {
+        if (mt == static_cast<byte>(FujiMessageType::ZONE)) {
             // TODO what if we are primary - do we send on init a message to secondary about our zone state?
             ESP_LOGI("frames", "Zone Update");
             ZoneFrame zf = decodeZoneFrame();
@@ -341,49 +339,49 @@ bool FujiHeatPump::waitForFrame()
             memcpy(&currentZoneState, &zf, sizeof(ZoneFrame));
             initialZoneStateReceived = true;
         } else {
-            ff = decodeFrame();
+            FujiFrame ff = decodeFrame();
 
             if (debugPrint) {
                 Serial.printf("<-- ");
-                printFrame(readBuf, fh, ff);
+                printFrame(readBuf, ff);
             }
 
-            if (fh.messageDest == controllerAddress) {
+            if (ff.messageDest == controllerAddress) {
                 lastFrameReceived = millis();
 
-                if (fh.messageType == static_cast<byte>(FujiMessageType::STATUS)) {
+                if (ff.messageType == static_cast<byte>(FujiMessageType::STATUS)) {
                     if (ff.controllerPresent == 1) {
                         // we have logged into the indoor unit
                         // this is what most frames are
-                        fh.messageSource = controllerAddress;
+                        ff.messageSource = controllerAddress;
 
                         if (seenSecondaryController) {
-                            fh.messageDest =
+                            ff.messageDest =
                                 static_cast<byte>(FujiAddress::SECONDARY);
-                            fh.loginBit = true;
+                            ff.loginBit = true;
                             ff.controllerPresent = 0;
                         } else {
-                            fh.messageDest = static_cast<byte>(FujiAddress::UNIT);
-                            fh.loginBit = false;
+                            ff.messageDest = static_cast<byte>(FujiAddress::UNIT);
+                            ff.loginBit = false;
                             ff.controllerPresent = 1;
                         }
 
                         ff.updateMagic = 0;
-                        fh.unknownBit = true;
-                        fh.writeBit = 0;
-                        fh.messageType = static_cast<byte>(FujiMessageType::STATUS);
+                        ff.unknownBit = true;
+                        ff.writeBit = 0;
+                        ff.messageType = static_cast<byte>(FujiMessageType::STATUS);
                     } else {
                         if (controllerIsPrimary) {
                             // if this is the first message we have received,
                             // announce ourselves to the indoor unit
-                            fh.messageSource = controllerAddress;
-                            fh.messageDest = static_cast<byte>(FujiAddress::UNIT);
-                            fh.loginBit = false;
+                            ff.messageSource = controllerAddress;
+                            ff.messageDest = static_cast<byte>(FujiAddress::UNIT);
+                            ff.loginBit = false;
                             ff.controllerPresent = 0;
                             ff.updateMagic = 0;
-                            fh.unknownBit = true;
-                            fh.writeBit = 0;
-                            fh.messageType =
+                            ff.unknownBit = true;
+                            ff.writeBit = 0;
+                            ff.messageType =
                                 static_cast<byte>(FujiMessageType::LOGIN);
 
                             ff.onOff = 0;
@@ -399,19 +397,19 @@ bool FujiHeatPump::waitForFrame()
                             // 0 the secondary controller seems to send the same
                             // flags no matter which message type
 
-                            fh.messageSource = controllerAddress;
-                            fh.messageDest = static_cast<byte>(FujiAddress::UNIT);
-                            fh.loginBit = false;
+                            ff.messageSource = controllerAddress;
+                            ff.messageDest = static_cast<byte>(FujiAddress::UNIT);
+                            ff.loginBit = false;
                             ff.controllerPresent = 1;
                             ff.updateMagic = 2;
-                            fh.unknownBit = true;
-                            fh.writeBit = 0;
+                            ff.unknownBit = true;
+                            ff.writeBit = 0;
                         }
                     }
 
                     // if we have any updates, set the flags
                     if (updateFields) {
-                        fh.writeBit = 1;
+                        ff.writeBit = 1;
                     }
 
                     if (updateFields & kOnOffUpdateMask) {
@@ -443,20 +441,20 @@ bool FujiHeatPump::waitForFrame()
                     }
 
                     memcpy(&currentState, &ff, sizeof(FujiFrame));
-                } else if (fh.messageType ==
+                } else if (ff.messageType ==
                             static_cast<byte>(FujiMessageType::LOGIN)) {
                     ESP_LOGI("frames", "Login");
-                    printFrame(readBuf, fh, ff);
+                    printFrame(readBuf, ff);
                     // received a login frame OK frame
                     // the primary will send packet to a secondary controller to see
                     // if it exists
-                    fh.messageSource = controllerAddress;
-                    fh.messageDest = static_cast<byte>(FujiAddress::SECONDARY);
-                    fh.loginBit = true;
+                    ff.messageSource = controllerAddress;
+                    ff.messageDest = static_cast<byte>(FujiAddress::SECONDARY);
+                    ff.loginBit = true;
                     ff.controllerPresent = 1;
                     ff.updateMagic = 0;
-                    fh.unknownBit = true;
-                    fh.writeBit = 0;
+                    ff.unknownBit = true;
+                    ff.writeBit = 0;
 
                     ff.onOff = currentState.onOff;
                     ff.temperature = currentState.temperature;
@@ -465,22 +463,22 @@ bool FujiHeatPump::waitForFrame()
                     ff.swingMode = currentState.swingMode;
                     ff.swingStep = currentState.swingStep;
                     ff.acError = currentState.acError;
-                } else if (fh.messageType ==
+                } else if (ff.messageType ==
                             static_cast<byte>(FujiMessageType::ERROR)) {
                     ESP_LOGI("frames", "AC ERROR RECV: ");
-                    printFrame(readBuf, fh, ff);
+                    printFrame(readBuf, ff);
                     // handle errors here
                     return false;
                 } else {
                     ESP_LOGI("frames", "Unknown Frame: ");
-                    printFrame(readBuf, fh, ff);
+                    printFrame(readBuf, ff);
                 }
 
-                encodeFrame(fh, ff);
+                encodeFrame(ff);
 
                 if (debugPrint) {
                     Serial.printf("--> ");
-                    printFrame(writeBuf, fh, ff);
+                    printFrame(writeBuf, ff);
                 }
 
                 for (int i = 0; i < 8; i++) {
@@ -494,7 +492,7 @@ bool FujiHeatPump::waitForFrame()
                     // TODO replace other memcpys with this if it works?
                     ZoneFrame zf = currentZoneState;
 
-                    zf.writeBit = true;
+                    zf.zoneWriteBit = true;
 
                     if (zoneGroupUpdated) {
                         zf.zoneGroup = zoneUpdateState.zoneGroup;
@@ -540,21 +538,20 @@ bool FujiHeatPump::waitForFrame()
                     
                     // Generate header
                     // TODO only handling case of being secondary controller here
-                    zone_fh.messageSource = controllerAddress;
-                    zone_fh.messageDest = static_cast<byte>(FujiAddress::UNIT);
-                    zone_fh.messageType = static_cast<byte>(FujiMessageType::ZONE);
-                    zone_fh.loginBit = false;
-                    zone_fh.unknownBit = true;
-                    zone_fh.writeBit = 1;
-                    zf.header = zone_fh;
-                    encodeZoneFrame(zone_fh, zf);
+                    zf.messageSource = controllerAddress;
+                    zf.messageDest = static_cast<byte>(FujiAddress::UNIT);
+                    zf.messageType = static_cast<byte>(FujiMessageType::ZONE);
+                    zf.loginBit = false;
+                    zf.unknownBit = true;
+                    zf.writeBit = true;
+                    encodeZoneFrame(zf);
                     for (int i = 0; i < 8; i++) {
                         zoneWriteBuf[i] ^= 0xFF;
                     }
         
                     pendingZoneFrame = true;       
                 }
-            } else if (fh.messageDest ==
+            } else if (ff.messageDest ==
                         static_cast<byte>(FujiAddress::SECONDARY)) {
                         // TODO only do this if not a zone message
                 seenSecondaryController = true;

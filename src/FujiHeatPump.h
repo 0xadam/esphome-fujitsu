@@ -66,9 +66,7 @@ typedef struct FujiHeaders {
     bool unknownBit = false;  // unsure what this bit indicates
 } FujiHeader;
 
-typedef struct FujiFrames {
-    FujiHeader fujiHeader;
-
+typedef struct FujiFrames : FujiHeader {
     byte onOff = 0;
     byte temperature = 16;
     byte acMode = 0;
@@ -89,13 +87,12 @@ enum class FujiZoneGroup : byte {
     ALL = 0x3,
 };
 
-typedef struct ZoneFrames {
-    FujiHeader header;
+typedef struct ZoneFrames : FujiHeader {
     bool zones[8];
     FujiZoneGroup zoneGroup;
     // Unsure if this is right name but when get periodic updates that come from "UNIT", this bit is 0, and when changing from controller this
     // bit is 1
-    bool writeBit;
+    bool zoneWriteBit;
     bool dayZones[8];
     bool nightZones[8];
 
@@ -122,13 +119,13 @@ class FujiHeatPump {
     FujiFrame currentState;
     ZoneFrame currentZoneState;
 
-    FujiHeader decodeHeader();
+    void decodeHeader(FujiHeader &fh);
     FujiFrame decodeFrame();
     ZoneFrame decodeZoneFrame();
     void encodeHeader(FujiHeader fh, byte buf[8]);
-    void encodeFrame(FujiHeader fh, FujiFrame ff);
-    void encodeZoneFrame(FujiHeader fh, ZoneFrame ff);
-    void printFrame(byte buf[8], FujiHeader fh, FujiFrame ff);
+    void encodeFrame(FujiFrame ff);
+    void encodeZoneFrame(ZoneFrame ff);
+    void printFrame(byte buf[8], FujiFrame ff);
 
     bool initialZoneStateReceived = false;
     bool pendingFrame = false;
