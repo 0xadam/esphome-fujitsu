@@ -4,3 +4,8 @@
 .vscode/launch.json
 .vscode/ipch
 main.cpp
+secrets.yaml
+.esphome/
+private-build.*/
+*.bin
+*.elf

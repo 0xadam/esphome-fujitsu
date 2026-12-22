@@ -18,7 +18,7 @@ logger:
 
 # Enable Home Assistant API
 api:
-  password: ""
+  password: !secret api_password
 
 web_server:
   port: 80
@@ -30,6 +30,97 @@ sensor:
 - platform: internal_temperature
   name: "Internal Temperature"
 
+- platform: template
+  name: "Bus Complete RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_rx;'
+- platform: template
+  name: "Bus Short RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_partial;'
+- platform: template
+  name: "Bus Zone RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_zone;'
+- platform: template
+  name: "Bus Primary RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_primary;'
+- platform: template
+  name: "Bus Addressed nonzone RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_addressed;'
+- platform: template
+  name: "Bus Addressed status"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_status;'
+- platform: template
+  name: "Bus Login RX"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_login;'
+- platform: template
+  name: "Bus TX attempts"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_tx;'
+- platform: template
+  name: "Bus Zone TX attempts"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_ztx;'
+- platform: template
+  name: "Bus Short writes"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_shortwrite;'
+- platform: template
+  name: "Bus Echo errors"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_echo;'
+- platform: template
+  name: "Bus Seconds since addressed (-1 never)"
+  entity_category: diagnostic
+  accuracy_decimals: 0
+  update_interval: 15s
+  lambda: 'return esphome::fujitsu::_heatPump->diag_age();'
+- platform: wifi_signal
+  name: WiFi RSSI
+  update_interval: 30s
+- platform: debug
+  free:
+    name: Free heap
+
+debug:
+  update_interval: 30s
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Reset reason
+binary_sensor:
+  - platform: template
+    name: Bus addressed within one second
+    entity_category: diagnostic
+    lambda: 'return esphome::fujitsu::_heatPump->diag_addressed && esphome::fujitsu::_heatPump->isBound();'
+
 button:
   - platform: restart
     name: Restart Device
@@ -38,16 +129,16 @@ button:
 
 ota:
   - platform: esphome
-    password: ""
+    password: !secret ota_password
 
 wifi:
-  ssid: "MyWifi"
+  ssid: !secret wifi_ssid
   password: !secret wifi_password
 
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
-    ssid: "Fujitsu"
-    password: !secret wifi_password
+    ssid: !secret fallback_ssid
+    password: !secret fallback_password
 
 
 captive_portal:

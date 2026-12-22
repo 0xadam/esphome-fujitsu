@@ -1,3 +1,5 @@
+**Diagnostic firmware:** See [DIAGNOSTICS.md](DIAGNOSTICS.md) for the private Docker build and counter descriptions. Copy the source to an unshared location before creating `secrets.yaml`.
+
 # Intro
 This project uses Fujitsu's proprietary protocol to control a Fujitsu AC(heat pump) unit, interfacing with Home Assistant through ESPHome. It also supports Zone and Zone Group control.
 

@@ -1,0 +1,15 @@
+{
+    "files.associations": {
+        "cstddef": "cpp",
+        "optional": "cpp",
+        "*.tcc": "cpp",
+        "ostream": "cpp",
+        "variant": "cpp",
+        "array": "cpp",
+        "deque": "cpp",
+        "string": "cpp",
+        "vector": "cpp",
+        "string_view": "cpp",
+        "span": "cpp"
+    }
+}

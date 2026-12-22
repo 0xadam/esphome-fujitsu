@@ -49,8 +49,8 @@ const byte kControllerTempOffset = 1;
 
 // Zone message
 const byte kZoneGroupIndex = 4;
-const byte kZoneGroupMask = 0b00011000;
-const byte kZoneGroupOffset = 3;
+const byte kZoneGroupMask = 0b00011111;
+const byte kZoneGroupOffset = 0;
 
 const byte kZoneWriteBitIndex = 4;
 const byte kZoneWriteBitMask = 0b10000000;
@@ -84,9 +84,9 @@ typedef struct FujiFrames : FujiHeader {
 
 enum class FujiZoneGroup : byte {
     NONE = 0x0,
-    DAY = 0x1,
-    NIGHT = 0x2,
-    ALL = 0x3,
+    DAY = 0x8,
+    NIGHT = 0x10,
+    ALL = 0x18,
 };
 
 typedef struct ZoneFrames : FujiHeader {
@@ -134,6 +134,18 @@ class FujiHeatPump {
     bool pendingZoneFrame = false;
 
    public:
+    uint32_t diag_rx = 0;
+    uint32_t diag_partial = 0;
+    uint32_t diag_zone = 0;
+    uint32_t diag_primary = 0;
+    uint32_t diag_addressed = 0;
+    uint32_t diag_status = 0;
+    uint32_t diag_login = 0;
+    uint32_t diag_tx = 0;
+    uint32_t diag_ztx = 0;
+    uint32_t diag_shortwrite = 0;
+    uint32_t diag_echo = 0;
+    float diag_age() const { return diag_addressed ? (millis() - lastFrameReceived) / 1000.0f : -1.0f; }
     void connect(HardwareSerial *serial, bool secondary);
     void connect(HardwareSerial *serial, bool secondary, int rxPin, int txPin);
 

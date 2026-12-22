@@ -257,14 +257,15 @@ bool FujiHeatPump::sendPendingFrame() {
     }
     if (pendingFrame && (millis() - lastFrameReceived) > 50) 
     {
-        _serial->write(writeBuf, 8);
+        ++diag_tx;
+        if (_serial->write(writeBuf, 8) != 8) ++diag_shortwrite;
         _serial->flush();
         pendingFrame = false;
         updateFields = 0;
 
-        _serial->readBytes(
-            writeBuf,
-            8);  // read back our own frame so we dont process it again
+        byte expected[8];
+        memcpy(expected, writeBuf, 8);
+        if (_serial->readBytes(writeBuf, 8) != 8 || memcmp(expected, writeBuf, 8) != 0) ++diag_echo;
         return true;
     }
     return false;
@@ -277,15 +278,16 @@ bool FujiHeatPump::sendPendingZoneFrame() {
             ESP_LOGD("zone_frame","%X %X %X %X %X %X %X %X  ", zoneWriteBuf[0] ^ 0xFF, zoneWriteBuf[1] ^ 0xFF, zoneWriteBuf[2] ^ 0xFF, zoneWriteBuf[3] ^ 0xFF,
                 zoneWriteBuf[4] ^ 0xFF, zoneWriteBuf[5] ^ 0xFF, zoneWriteBuf[6] ^ 0xFF, zoneWriteBuf[7] ^ 0xFF);
         }
-        _serial->write(zoneWriteBuf, 8);
+        ++diag_tx; ++diag_ztx;
+        if (_serial->write(zoneWriteBuf, 8) != 8) ++diag_shortwrite;
         _serial->flush();
         pendingZoneFrame = false;
         zoneUpdateFields = 0;
         zoneGroupUpdated = false;
 
-        _serial->readBytes(
-            zoneWriteBuf,
-            8);  // read back our own frame so we dont process it again
+        byte expected[8];
+        memcpy(expected, zoneWriteBuf, 8);
+        if (_serial->readBytes(zoneWriteBuf, 8) != 8 || memcmp(expected, zoneWriteBuf, 8) != 0) ++diag_echo;
         return true;
     }
     return false;
@@ -300,7 +302,7 @@ bool FujiHeatPump::waitForFrame()
 
         if (bytesRead < 8)
         {
-            // skip incomplete frame
+            ++diag_partial; // skip incomplete frame
             return false;
         }
 
@@ -316,6 +318,10 @@ bool FujiHeatPump::waitForFrame()
         FujiHeader fh;
         decodeHeader(fh);
         byte mt = fh.messageType;
+        ++diag_rx;
+        if (fh.messageDest == static_cast<byte>(FujiAddress::PRIMARY)) ++diag_primary;
+        if (mt == static_cast<byte>(FujiMessageType::LOGIN)) ++diag_login;
+        if (mt == static_cast<byte>(FujiMessageType::ZONE)) ++diag_zone;
 
         if (mt == static_cast<byte>(FujiMessageType::ZONE)) {
             // TODO what if we are primary - do we send on init a message to secondary about our zone state?
@@ -340,6 +346,8 @@ bool FujiHeatPump::waitForFrame()
 
             if (ff.messageDest == controllerAddress) {
                 lastFrameReceived = millis();
+                ++diag_addressed;
+                if (mt == static_cast<byte>(FujiMessageType::STATUS)) ++diag_status;
 
                 if (ff.messageType == static_cast<byte>(FujiMessageType::STATUS)) {
                     if (ff.controllerPresent == 1) {

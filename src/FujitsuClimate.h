@@ -22,6 +22,7 @@ class FujitsuClimate : public climate::Climate, public Component {
     optional<climate::ClimateFanMode> fujiToEspFanMode(FujiFanMode fujiFanMode);
     optional<FujiFanMode> espToFujiFanMode(climate::ClimateFanMode espFanMode);
 };
+extern FujiHeatPump* _heatPump;
 extern FujitsuZoneSwitch* zone1;
 extern FujitsuZoneSwitch* zone2;
 extern FujitsuZoneSwitch* zone3;
